@@ -2,6 +2,8 @@ import CoreGraphics
 import ImageIO
 import Foundation
 
+let source = CGImageSourceCreateWithURL(URL(fileURLWithPath:"Assets/Fox.png") as CFURL,nil)!
+let fox = CGImageSourceCreateImageAtIndex(source,0,nil)!
 let space = CGColorSpaceCreateDeviceRGB()
 for side in [16,32,128,256,512] {
     for scale in [1,2] {
@@ -16,23 +18,9 @@ for side in [16,32,128,256,512] {
         c.saveGState()
         c.addPath(tile)
         c.clip()
-        let grad = CGGradient(colorSpace:space, colorComponents:[0.78,0.75,1,1,0.49,0.44,0.92,1],locations:[0,1],count:2)!
-        c.drawLinearGradient(grad,start:CGPoint(x:250,y:915),end:CGPoint(x:700,y:100),options:[.drawsAfterEndLocation,.drawsBeforeStartLocation])
+        c.interpolationQuality = .high
+        c.draw(fox,in:tile.boundingBox)
         c.restoreGState()
-        c.addPath(box(307,201,410,622,200))
-        c.setFillColor(red:0.075,green:0.07,blue:0.11,alpha:1)
-        c.fillPath()
-        c.setFillColor(red:0.77,green:0.73,blue:1,alpha:1)
-        c.addPath(box(481,577,62,148,31))
-        c.fillPath()
-        c.setLineWidth(32)
-        c.setLineCap(.round)
-        c.setStrokeColor(red:0.77,green:0.73,blue:1,alpha:1)
-        for x in [407,480,553] {
-            c.move(to:CGPoint(x:x,y:366))
-            c.addLine(to:CGPoint(x:x+64,y:464))
-        }
-        c.strokePath()
         let suffix = scale == 2 ? "@2x" : ""
         let path = "build/Phantom.iconset/icon_\(side)x\(side)\(suffix).png"
         let target = CGImageDestinationCreateWithURL(URL(fileURLWithPath:path) as CFURL,"public.png" as CFString,1,nil)!

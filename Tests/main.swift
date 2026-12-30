@@ -37,3 +37,33 @@ if CommandLine.arguments.contains("--inspect") {
     let device = Device()
     print("Buttons:", device.ids, "Control interface:", device.control != nil, "Interval (µs):", device.interval)
 }
+
+for effect in Effect.allCases {
+    for tick in 0...100 {
+        for index in 0...12 {
+            let sample = effect.sample(Double(index)/12,phase:Double(tick)/100,hue:0.99)
+            precondition((0..<1).contains(sample.hue))
+            precondition((0...1).contains(sample.level))
+            precondition((sample.level == 0) == (effect == .off))
+        }
+    }
+}
+precondition(Effect.duet.sample(0.8,phase:0,hue:0).hue == 0.5)
+precondition(Effect.wave.sample(0.2,phase:0,hue:0).hue != Effect.wave.sample(0.8,phase:0,hue:0).hue)
+print("PASS: eight preview modes, hue and brightness bounds, wheel and logo colors")
+
+var reports = [[UInt8]]()
+func record(_ data: [UInt8]) -> String { reports.append(data); return "recorded" }
+let neon = HardwareRequest(command:.lights(mode:6,speed:3,brightness:4),target:42,summary:"Neon")
+for id: UInt64? in [nil,0,41] {
+    _ = neon.transmit(current:id,writer:record)
+}
+_ = HardwareRequest(command:.stage(7),target:42,summary:"invalid").transmit(current:42,writer:record)
+precondition(reports.isEmpty)
+_ = neon.transmit(current:42,writer:record)
+_ = HardwareRequest(command:.stage(3),target:42,summary:"stage").transmit(current:42,writer:record)
+_ = HardwareRequest(command:.indicator(stage:1,red:2,green:14,blue:11),target:42,summary:"color").transmit(current:42,writer:record)
+precondition(reports == [[7,19,191,227,127,1,0,2],[7,16,1,2,0,0,0,0],[7,20,14,43,0,0,0,0]])
+precondition(hardwareModes == ["DPI breathing","Cycle breathing","Solid","Flowing water","Mono water","Comet","Neon","Ambilight"])
+if CommandLine.arguments.contains("--inspect") { print("Stable USB target available:",Device().controlID != nil) }
+print("PASS: simulated lighting, stage and indicator writes, missing or changed USB target rejected")

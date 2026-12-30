@@ -24,3 +24,21 @@ enum LiveCommand {
         }
     }
 }
+
+// The order is the original 0.1.0 protocol mapping, independent of app animations.
+let hardwareModes = ["DPI breathing", "Cycle breathing", "Solid", "Flowing water",
+                     "Mono water", "Comet", "Neon", "Ambilight"]
+
+struct HardwareRequest {
+    let command: LiveCommand
+    let target: UInt64
+    let summary: String
+
+    func transmit(current: UInt64?, writer: ([UInt8]) -> String) -> String {
+        guard target != 0, current == target else { return "Mouse changed. Review the settings again." }
+        guard let bytes = command.bytes, bytes.count == 8, bytes.first == 7 else {
+            return "Invalid settings. Nothing sent."
+        }
+        return writer(bytes)
+    }
+}
