@@ -41,3 +41,35 @@ struct Device {
 }
 
 func buttons() -> [Int] { Device().ids }
+
+extension Device {
+    var controlID: UInt64? {
+        guard let control else { return nil }
+        var id: UInt64 = 0
+        guard IORegistryEntryGetRegistryEntryID(IOHIDDeviceGetService(control), &id) == KERN_SUCCESS,
+              id != 0 else { return nil }
+        return id
+    }
+
+    // Open the same control interface used for writes. Never send a report here.
+    func checkAccess(target: UInt64) -> IOReturn {
+        guard let control, controlID == target else { return kIOReturnNoDevice }
+        let code = IOHIDDeviceOpen(control, 0)
+        if code == kIOReturnSuccess { IOHIDDeviceClose(control, 0) }
+        return code
+    }
+
+    func sendConfirmed(_ request: HardwareRequest) -> String {
+        guard let control else { return "No matching control interface. Nothing sent." }
+        return request.transmit(current: controlID) { data in
+            let opened = IOHIDDeviceOpen(control, 0)
+            guard opened == 0 else { return String(format:"Access denied (0x%08x). Nothing sent.",opened) }
+            defer { IOHIDDeviceClose(control, 0) }
+            let result = data.withUnsafeBufferPointer {
+                IOHIDDeviceSetReport(control, kIOHIDReportTypeFeature, 7, $0.baseAddress!, $0.count)
+            }
+            return result == 0 ? "USB accepted the report. Check the mouse." :
+                String(format:"Transfer failed (0x%08x). No retry.",result)
+        }
+    }
+}
